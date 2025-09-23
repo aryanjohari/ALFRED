@@ -100,7 +100,7 @@ export default function App() {
     }
   }, [messages]);
 
-  async function handleSend(e) {.
+  async function handleSend(e) {
     if (e) e.preventDefault();
     const text = input.trim();
     if (!text) return;
