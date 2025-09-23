@@ -4,12 +4,9 @@ function Header({ authLoading, user, signOut, onSignInClick }) {
   return (
     <header className="flex items-center justify-between mb-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          ALFRED
+        <h1 className="text-xl font-semibold tracking-tight">
+          ALFRED - Adaptive Learning Framework for Reasoning, Evolution, and Data Sovereignty
         </h1>
-        <p className="text-xs text-gray-400">
-          It's just data.
-        </p>
       </div>
 
       <div className="flex items-center gap-3">

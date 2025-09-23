@@ -100,7 +100,7 @@ export default function App() {
     }
   }, [messages]);
 
-  async function handleSend(e) {
+  async function handleSend(e) {.
     if (e) e.preventDefault();
     const text = input.trim();
     if (!text) return;
@@ -185,8 +185,63 @@ export default function App() {
     setUser(null);
   }
 
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const colors = [
+      { r: 7, g: 16, b: 24 },
+      { r: 8, g: 20, b: 34 },
+      { r: 7, g: 23, b: 34 },
+    ];
+
+    const colorState = {
+      color1: { ...colors[0] },
+      color2: { ...colors[1] },
+      color3: { ...colors[2] },
+    };
+
+    const render = () => {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, `rgb(${colorState.color1.r}, ${colorState.color1.g}, ${colorState.color1.b})`);
+      gradient.addColorStop(0.5, `rgb(${colorState.color2.r}, ${colorState.color2.g}, ${colorState.color2.b})`);
+      gradient.addColorStop(1, `rgb(${colorState.color3.r}, ${colorState.color3.g}, ${colorState.color3.b})`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    };
+
+    const tl = gsap.timeline({
+      repeat: -1,
+      yoyo: true,
+      onUpdate: render,
+    });
+
+    tl.to(colorState.color1, { r: 8, g: 20, b: 34, duration: 4, ease: "power1.inOut" })
+      .to(colorState.color2, { r: 7, g: 23, b: 34, duration: 4, ease: "power1.inOut" }, "-=2")
+      .to(colorState.color3, { r: 7, g: 16, b: 24, duration: 4, ease: "power1.inOut" }, "-=2");
+
+    const handleResize = () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      render();
+    };
+
+    window.addEventListener("resize", handleResize);
+    render();
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      tl.kill();
+    };
+  }, []);
+
   return (
-    <div className="min-h-screen bg-[#071018] text-gray-200 p-6">
+    <div className="min-h-screen bg-transparent text-gray-200 p-6 relative">
+      <canvas ref={canvasRef} className="absolute top-0 left-0 w-full h-full -z-10" />
       <div className="max-w-5xl mx-auto">
         <Header
           authLoading={authLoading}
@@ -195,36 +250,7 @@ export default function App() {
           onSignInClick={() => loginModalRef.current?.showModal()}
         />
 
-        <main className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* left panel */}
-          <aside className="md:col-span-1 p-4 border border-gray-800 rounded-2xl">
-            <div className="text-sm text-gray-400">Mode</div>
-            <div className="mt-2 text-xs text-gray-300">
-              {user
-                ? "Signed in — full access"
-                : "Guest — limited queries (server enforced)"}
-            </div>
-
-            <div className="mt-6">
-              <button
-                onClick={() =>
-                  setMessages((prev) => [
-                    ...prev,
-                    {
-                      id: `tip-${Date.now()}`,
-                      role: "assistant",
-                      text: "Tip: try asking for a 3-step plan or a short explanation.",
-                      ts: Date.now(),
-                    },
-                  ])
-                }
-                className="w-full py-2 border border-gray-700 rounded-lg text-sm"
-              >
-                Add a tip
-              </button>
-            </div>
-          </aside>
-
+        <main className="mt-6">
           <Chat
             messages={messages}
             listRef={listRef}
@@ -240,7 +266,7 @@ export default function App() {
       <dialog
         ref={loginModalRef}
         id="login-modal"
-        className="p-0 bg-transparent backdrop:bg-black/50"
+        className="fixed inset-0 z-50 flex items-center justify-center p-0 bg-transparent backdrop:bg-black/50"
         onClick={(e) => {
           if (e.target === e.currentTarget) {
             loginModalRef.current?.close();
