@@ -186,10 +186,10 @@ export default function App() {
         <header className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              AI — Wireframe Chat
+              ALFRED
             </h1>
             <p className="text-xs text-gray-400">
-              Dark, minimal, and fast UI — built with React, Tailwind & GSAP
+              It's just data.
             </p>
           </div>
 
