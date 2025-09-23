@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import gsap from "gsap";
+import Header from "./components/Header";
+import Chat from "./components/Chat";
+import LoginForm from "./components/LoginForm";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -55,6 +58,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const listRef = useRef(null);
   const endRef = useRef(null);
+  const loginModalRef = useRef(null);
 
   useEffect(() => {
     // get initial session user (v2 API style)
@@ -96,7 +100,7 @@ export default function App() {
     }
   }, [messages]);
 
-  async function handleSend(e) {
+  async function handleSend(e) {.
     if (e) e.preventDefault();
     const text = input.trim();
     if (!text) return;
@@ -164,6 +168,7 @@ export default function App() {
     });
     if (error) return alert(error.message || String(error));
     setUser(data?.user ?? null);
+    loginModalRef.current?.close();
   }
 
   async function signInGoogle() {
@@ -183,45 +188,12 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#071018] text-gray-200 p-6">
       <div className="max-w-5xl mx-auto">
-        <header className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              ALFRED
-            </h1>
-            <p className="text-xs text-gray-400">
-              It's just data.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {authLoading ? (
-              <div className="px-3 py-1 border border-gray-700 rounded-md text-sm">
-                Checking auth…
-              </div>
-            ) : user ? (
-              <>
-                <div className="px-3 py-1 border border-gray-700 rounded-md text-sm">
-                  {user.email ?? user.id}
-                </div>
-                <button
-                  onClick={signOut}
-                  className="px-3 py-1 border border-gray-700 rounded-md text-sm hover:bg-gray-800"
-                >
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={() =>
-                  document.getElementById("login-modal").showModal?.()
-                }
-                className="px-3 py-1 border border-gray-700 rounded-md text-sm hover:bg-gray-800"
-              >
-                Sign in
-              </button>
-            )}
-          </div>
-        </header>
+        <Header
+          authLoading={authLoading}
+          user={user}
+          signOut={signOut}
+          onSignInClick={() => loginModalRef.current?.showModal()}
+        />
 
         <main className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* left panel */}
@@ -253,148 +225,37 @@ export default function App() {
             </div>
           </aside>
 
-          {/* chat area */}
-          <section className="md:col-span-2 flex flex-col bg-[#071018]/50 border border-gray-800 rounded-2xl p-4 h-[72vh]">
-            <div
-              ref={listRef}
-              className="flex-1 overflow-y-auto pr-2 space-y-4"
-            >
-              {messages.map((m) => (
-                <div
-                  key={m.id}
-                  className={`message ${
-                    m.role === "user"
-                      ? "flex justify-end"
-                      : "flex justify-start"
-                  }`}
-                >
-                  <div
-                    className={`max-w-[78%] p-3 rounded-xl border ${
-                      m.role === "user"
-                        ? "bg-[#071722] border-gray-700"
-                        : "bg-[#081422] border-gray-700"
-                    }`}
-                  >
-                    <div className="text-sm leading-relaxed whitespace-pre-wrap">
-                      {m.text || (m.loading ? "" : "")}
-                    </div>
-                    {m.loading && (
-                      <div className="mt-2 text-xs text-gray-400 flex items-center gap-2">
-                        <TypingDots />
-                        <div>Receiving answer…</div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-              <div ref={endRef} />
-            </div>
-
-            <form
-              onSubmit={handleSend}
-              className="mt-3 flex items-center gap-3"
-            >
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask something..."
-                className="flex-1 bg-transparent border border-gray-700 rounded-xl px-4 py-2 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl border border-gray-700"
-              >
-                Send
-              </button>
-            </form>
-          </section>
+          <Chat
+            messages={messages}
+            listRef={listRef}
+            endRef={endRef}
+            input={input}
+            setInput={setInput}
+            handleSend={handleSend}
+          />
         </main>
       </div>
 
       {/* login modal (basic) */}
-      <dialog id="login-modal" className="p-0 bg-transparent">
-        <div className="w-[420px] rounded-2xl overflow-hidden border border-gray-800 bg-[#071018] p-6">
+      <dialog
+        ref={loginModalRef}
+        id="login-modal"
+        className="p-0 bg-transparent backdrop:bg-black/50"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            loginModalRef.current?.close();
+          }
+        }}
+      >
+        <div className="w-[420px] rounded-2xl overflow-hidden border border-gray-800 bg-[#071018] p-6 relative">
           <LoginForm
             onSignIn={signIn}
             onSignUp={signUp}
             onGoogle={signInGoogle}
+            onClose={() => loginModalRef.current?.close()}
           />
         </div>
       </dialog>
     </div>
   );
 }
-
-function TypingDots() {
-  // small CSS-based dot animation (keeps Tailwind-only usage simple)
-  return (
-    <div className="flex items-center gap-1">
-      <span
-        className="inline-block h-2 w-2 rounded-full bg-gray-400 animate-pulse"
-        style={{ animationDelay: "0ms" }}
-      />
-      <span
-        className="inline-block h-2 w-2 rounded-full bg-gray-400 animate-pulse"
-        style={{ animationDelay: "120ms" }}
-      />
-      <span
-        className="inline-block h-2 w-2 rounded-full bg-gray-400 animate-pulse"
-        style={{ animationDelay: "240ms" }}
-      />
-    </div>
-  );
-}
-
-function LoginForm({ onSignIn, onSignUp, onGoogle }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
-  return (
-    <div className="text-cyan-50 center">
-      <h3 className="text-lg font-semibold mb-2">Sign in</h3>
-      <p className="text-xs text-gray-400 mb-4">
-        Sign in to remove query limits. Continue as guest if you prefer.
-      </p>
-
-      <input
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        className="w-full mb-2 px-3 py-2 rounded-md border border-gray-700 bg-transparent text-cyan-50"
-        placeholder="Email"
-      />
-      <input
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        type="password"
-        className="w-full mb-4 px-3 py-2 rounded-md border border-gray-700 bg-transparent text-cyan-50"
-        placeholder="Password"
-      />
-
-      <div className="flex gap-2 text-cyan-50">
-        <button
-          onClick={() => onSignIn(email, password)}
-          className="flex-1 py-2 rounded-md border border-gray-700"
-        >
-          Sign in
-        </button>
-        <button
-          onClick={() => onSignUp(email, password)}
-          className="flex-1 py-2 rounded-md border border-gray-700"
-        >
-          Sign up
-        </button>
-      </div>
-
-      <div className="mt-3 text-center text-cyan-50">
-        <button
-          onClick={() => onGoogle()}
-          className="text-sm border border-gray-700 px-4 py-2 rounded-md"
-        >
-          Sign in with Google
-        </button>
-      </div>
-    </div>
-  );
-}
-
-
