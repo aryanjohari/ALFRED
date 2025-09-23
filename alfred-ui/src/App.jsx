@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { v4 as uuidv4 } from "uuid";
 import gsap from "gsap";
 import Header from "./components/Header";
 import Chat from "./components/Chat";
@@ -24,7 +25,7 @@ if (SUPABASE_URL && SUPABASE_KEY) {
   supabase = {
     auth: {
       getUser: async () => ({ data: { user: null } }),
-      onAuthStateChange: (_cb) => ({
+      onAuthStateChange: () => ({
         data: { subscription: { unsubscribe: () => {} } },
       }),
       signUp: async () => ({
@@ -56,6 +57,8 @@ export default function App() {
   ]);
   const [input, setInput] = useState("");
   const [authLoading, setAuthLoading] = useState(true);
+  const [guestId, setGuestId] = useState(null);
+  const [theme, setTheme] = useState("dark");
   const listRef = useRef(null);
   const endRef = useRef(null);
   const loginModalRef = useRef(null);
@@ -83,9 +86,37 @@ export default function App() {
       mounted = false;
       try {
         listener?.subscription?.unsubscribe?.();
-      } catch (e) {}
+      } catch {
+        // ignore
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      const storedGuestId = localStorage.getItem("guestId");
+      if (storedGuestId) {
+        setGuestId(storedGuestId);
+      } else {
+        const newGuestId = `anon_${uuidv4()}`;
+        localStorage.setItem("guestId", newGuestId);
+        setGuestId(newGuestId);
+      }
+    }
+  }, [user]);
+
+  useEffect(() => {
+    const storedTheme = localStorage.getItem("theme");
+    if (storedTheme) {
+      setTheme(storedTheme);
+    }
+  }, []);
+
+  function toggleTheme() {
+    const newTheme = theme === "dark" ? "light" : "dark";
+    setTheme(newTheme);
+    localStorage.setItem("theme", newTheme);
+  }
 
   useEffect(() => {
     // animate newly added message (last child)
@@ -100,12 +131,12 @@ export default function App() {
     }
   }, [messages]);
 
-  async function handleSend(e) {.
+  async function handleSend(e) {
     if (e) e.preventDefault();
     const text = input.trim();
     if (!text) return;
 
-    const userId = user?.id ?? "guest";
+    const userId = user?.id ?? guestId;
 
     // push user message + assistant placeholder
     const userMsg = {
@@ -126,10 +157,15 @@ export default function App() {
     setInput("");
 
     try {
+      const history = messages.slice(-4).map((m) => ({
+        role: m.role,
+        text: m.text,
+      }));
+
       const resp = await fetch(N8N_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: text, userId }),
+        body: JSON.stringify({ prompt: text, userId, history }),
       });
 
       if (!resp.ok) throw new Error(`Backend error ${resp.status}`);
@@ -144,19 +180,37 @@ export default function App() {
         )
       );
     } catch (err) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.loading
-            ? { ...m, loading: false, text: `Error: ${err.message}` }
-            : m
-        )
-      );
+      const errorText = err.message || String(err);
+      if (errorText.toLowerCase().includes("limit")) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.loading
+              ? {
+                  ...m,
+                  loading: false,
+                  text: "You've hit the query limit. Please sign in for unlimited queries.",
+                }
+              : m
+          )
+        );
+        if (!user) {
+          setTimeout(() => loginModalRef.current?.showModal(), 1000);
+        }
+      } else {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.loading
+              ? { ...m, loading: false, text: `Error: ${errorText}` }
+              : m
+          )
+        );
+      }
     }
   }
 
   // Auth helpers (email/password + google oauth)
   async function signUp(email, password) {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { error } = await supabase.auth.signUp({ email, password });
     if (error) return alert(error.message || String(error));
     alert("Signed up — check your email to confirm (if required).");
   }
@@ -240,14 +294,27 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-transparent text-gray-200 p-6 relative">
-      <canvas ref={canvasRef} className="absolute top-0 left-0 w-full h-full -z-10" />
+    <div
+      className={`min-h-screen p-6 relative ${
+        theme === "dark"
+          ? "bg-transparent text-gray-200"
+          : "bg-white text-black"
+      }`}
+    >
+      {theme === "dark" && (
+        <canvas
+          ref={canvasRef}
+          className="absolute top-0 left-0 w-full h-full -z-10"
+        />
+      )}
       <div className="max-w-5xl mx-auto">
         <Header
           authLoading={authLoading}
           user={user}
           signOut={signOut}
           onSignInClick={() => loginModalRef.current?.showModal()}
+          toggleTheme={toggleTheme}
+          theme={theme}
         />
 
         <main className="mt-6">
@@ -258,6 +325,7 @@ export default function App() {
             input={input}
             setInput={setInput}
             handleSend={handleSend}
+            theme={theme}
           />
         </main>
       </div>
@@ -273,12 +341,19 @@ export default function App() {
           }
         }}
       >
-        <div className="w-[420px] rounded-2xl overflow-hidden border border-gray-800 bg-[#071018] p-6 relative">
+        <div
+          className={`w-[420px] rounded-2xl overflow-hidden border p-6 relative ${
+            theme === "dark"
+              ? "border-gray-800 bg-[#071018]"
+              : "border-gray-200 bg-white"
+          }`}
+        >
           <LoginForm
             onSignIn={signIn}
             onSignUp={signUp}
             onGoogle={signInGoogle}
             onClose={() => loginModalRef.current?.close()}
+            theme={theme}
           />
         </div>
       </dialog>
